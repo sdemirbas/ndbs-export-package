@@ -7,9 +7,9 @@
     "DDLXNAME":"ZETR_E_VORGANG",
     "VERSION":"A",
     "CHANGED_BY":"SAP_CUSTOMER",
-    "CHANGED_ON":"2026-01-02",
-    "CHANGED_AT":"01:35:49",
-    "UUID":"FA163EBBCF7E1FE0B9EF6BBF34E4A756",
+    "CHANGED_ON":"2026-12-01",
+    "CHANGED_AT":"11:48:24",
+    "UUID":"FA163EBBCF7E1FE1BBAFA3A1C8D7CCF4",
     "ABAP_LANGUAGE_VERSION":"5"
    }
   ]
@@ -34,7 +34,7 @@
     "DDLXNAME":"ZETR_E_VORGANG",
     "VERSION":"A",
     "UUID":"",
-    "SOURCE":"@Metadata.layer: #CORE\r\n@UI:{\r\nheaderInfo:{\r\n                typeNamePlural: 'İşlem vergi kodları',\r\n                typeName: 'İşlem vergi kodları',\r\n                title:{ type: #STANDARD, label: 'İşlem vergi kodları', value: 'Vorgang' }\r\n    }\r\n}\r\nannotate entity ZETR_DDL_I_VORGANG with\r\n{\r\n  @UI.facet: [ { id:              'Layout',\r\n                 purpose:         #STANDARD,\r\n                 type:            #IDENTIFICATION_REFERENCE,\r\n                 label:           'Masraf Belge Türleri',\r\n                 position:        10 }\r\n               ]\r\n  @UI: { lineItem:       [ { position: 10, importance: #HIGH } ],\r\n         selectionField: [ { position: 10 } ],\r\n         identification: [{ position: 10 }] }\r\n  @Consumption :{\r\n   valueHelpDefinition:[{ entity :{ name :'ZEXP_VH_VORGANG', element: 'Value' } } ],\r\n   filter: {selectionType: #SINGLE, multipleSelections: false}\r\n  }\r\n  @EndUserText.label: 'İşlem'\r\n  Vorgang;\r\n\r\n  @UI.hidden: true\r\n  VorgangText;\r\n\r\n\r\n  @UI: { lineItem:       [ { position: 20, importance: #HIGH } ],\r\n       selectionField: [ { position: 20 } ],\r\n       identification: [{ position: 20 }] }\r\n  Blart;\r\n\r\n  @UI.hidden: true\r\n  glaccounttypename;\r\n}"
+    "SOURCE":"@Metadata.layer: #CORE\n@UI:{\nheaderInfo:{\n                typeNamePlural: 'İşlem vergi kodları',\n                typeName: 'İşlem vergi kodları',\n                title:{ type: #STANDARD, label: 'İşlem vergi kodları', value: 'Vorgang' }\n    }\n}\nannotate entity ZETR_DDL_I_VORGANG with\n{\n  @UI.facet: [ { id:              'Layout',\n                 purpose:         #STANDARD,\n                 type:            #IDENTIFICATION_REFERENCE,\n                 label:           'Masraf Belge Türleri',\n                 position:        10 }\n               ]\n  @UI: { lineItem:       [ { position: 10, importance: #HIGH } ],\n         selectionField: [ { position: 10 } ],\n         identification: [{ position: 10 }] }\n  @Consumption :{\n   valueHelpDefinition:[{ entity :{ name :'ZEXP_VH_VORGANG', element: 'Value' } } ],\n   filter: {selectionType: #SINGLE, multipleSelections: false}\n  }\n  @EndUserText.label: 'İşlem'\n  Vorgang;\n\n  @UI.hidden: true\n  VorgangText;\n\n\n  @UI: { lineItem:       [ { position: 20, importance: #HIGH } ],\n       selectionField: [ { position: 20 } ],\n       identification: [{ position: 20 }] }\n  Blart;\n}"
    }
   ]
  },
@@ -104,13 +104,6 @@
     "NAME":"UI.SELECTIONFIELD$1$.POSITION",
     "ELEMENT_TYPE":"S",
     "VALUE":"20"
-   },
-   {
-    "DDLXNAME":"ZETR_E_VORGANG",
-    "ELEMENT":"GLACCOUNTTYPENAME",
-    "NAME":"UI.HIDDEN",
-    "ELEMENT_TYPE":"S",
-    "VALUE":"true"
    },
    {
     "DDLXNAME":"ZETR_E_VORGANG",
@@ -269,8 +262,8 @@
     "EXTENDED_ARTIFACT":"ZETR_DDL_I_VORGANG",
     "VARIANT":"",
     "LAYER":1500,
-    "DT_UUID":"FA163EBBCF7E1FE0B9EF6BBF34E4A756",
-    "RT_HASH":"22EB881F25390445829210D56D9DA13201C2CBDB",
+    "DT_UUID":"FA163EBBCF7E1FE1BBAFA3A1C8D7CCF4",
+    "RT_HASH":"C6FAB7EA5D60E6C10867A597C2D386F0F2E8AF53",
     "GEN_VERSION":"0",
     "TYPE":"0"
    }

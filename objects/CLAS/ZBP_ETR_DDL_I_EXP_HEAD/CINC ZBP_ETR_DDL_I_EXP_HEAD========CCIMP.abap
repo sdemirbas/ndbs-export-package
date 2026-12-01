@@ -1,3 +1,20 @@
+"! Save-phase buffer: FOB values collected by action SaveFobDistribution are
+"! written to ZETR_T_R102 in the saver (RAP transactional contract).
+CLASS lcl_fob_buffer DEFINITION FINAL.
+  PUBLIC SECTION.
+    TYPES: BEGIN OF ty_fob,
+             filen TYPE zetr_t_r102-filen,
+             vbeln TYPE zetr_t_r102-vbeln,
+             fob   TYPE zetr_t_r102-fob,
+           END OF ty_fob,
+           tt_fob TYPE STANDARD TABLE OF ty_fob WITH EMPTY KEY.
+
+    CLASS-DATA mt_fob TYPE tt_fob.
+ENDCLASS.
+
+CLASS lcl_fob_buffer IMPLEMENTATION.
+ENDCLASS.
+
 CLASS lhc_zetr_ddl_i_bil_doc DEFINITION INHERITING FROM cl_abap_behavior_handler.
 
   PRIVATE SECTION.
@@ -20,6 +37,29 @@ CLASS lhc_zetr_ddl_i_bil_doc IMPLEMENTATION.
 
 ENDCLASS.
 
+CLASS lhc_zetr_ddl_i_costing DEFINITION INHERITING FROM cl_abap_behavior_handler.
+
+  PRIVATE SECTION.
+
+    METHODS releasetoaccountingbildoc FOR MODIFY
+      IMPORTING keys FOR ACTION zetr_ddl_i_costing~releasetoaccountingbildoc.
+    METHODS get_instance_authorizations FOR INSTANCE AUTHORIZATION
+      IMPORTING keys REQUEST requested_authorizations FOR zetr_ddl_i_costing RESULT result.
+
+ENDCLASS.
+
+CLASS lhc_zetr_ddl_i_costing IMPLEMENTATION.
+
+  METHOD releasetoaccountingbildoc.
+    " BDEF'te tanımlı; şu an işlevi yok (çağrıldığında hata vermemesi için boş)
+  ENDMETHOD.
+
+  METHOD get_instance_authorizations.
+    " Yetki üst nesne (ZETR_DDL_I_EXP_HEAD) üzerinden kontrol edilir
+  ENDMETHOD.
+
+ENDCLASS.
+
 CLASS lhc_zetr_ddl_i_export_invh DEFINITION INHERITING FROM cl_abap_behavior_handler.
 
   PRIVATE SECTION.
@@ -34,6 +74,9 @@ CLASS lhc_zetr_ddl_i_export_invh DEFINITION INHERITING FROM cl_abap_behavior_han
     METHODS getpdf FOR MODIFY
       IMPORTING keys FOR ACTION zetr_ddl_i_export_invh~getpdf RESULT result.
 
+    METHODS deletedinvoice FOR MODIFY
+      IMPORTING keys FOR ACTION zetr_ddl_i_export_invh~deletedinvoice RESULT result.
+
 
 
 
@@ -45,6 +88,10 @@ CLASS lhc_zetr_ddl_i_export_invh IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD navigatednewpage.
+  ENDMETHOD.
+
+  METHOD deletedinvoice.
+    " BDEF'te tanımlı; şu an işlevi yok (çağrıldığında hata vermemesi için boş)
   ENDMETHOD.
 
   METHOD getpdf.
@@ -65,8 +112,11 @@ CLASS lhc_zetr_ddl_i_export_invh IMPLEMENTATION.
                               fileexportnumber = ls_key-fileexportnumber
                               %param-content   = lv_pdf  ) ) .
 
-        CATCH cx_http_dest_provider_error.
-          "handle exception
+        CATCH cx_http_dest_provider_error INTO DATA(lx_dest).
+          APPEND VALUE #( %tky = ls_key-%tky
+                          %msg = new_message_with_text( severity = if_abap_behv_message=>severity-error
+                                                        text     = lx_dest->get_text( ) ) ) TO reported-zetr_ddl_i_export_invh.
+          APPEND VALUE #( %tky = ls_key-%tky ) TO failed-zetr_ddl_i_export_invh.
       ENDTRY.
 
     ENDLOOP.
@@ -82,12 +132,18 @@ CLASS lsc_zetr_ddl_i_exp_head DEFINITION INHERITING FROM cl_abap_behavior_saver.
 
     METHODS adjust_numbers REDEFINITION.
 
+    METHODS cleanup_finalize REDEFINITION.
+
 ENDCLASS.
 
 CLASS lsc_zetr_ddl_i_exp_head IMPLEMENTATION.
 
 
   METHOD adjust_numbers.
+  ENDMETHOD.
+
+  METHOD cleanup_finalize.
+    CLEAR lcl_fob_buffer=>mt_fob.
   ENDMETHOD.
 
   METHOD save_modified.
@@ -105,10 +161,18 @@ CLASS lsc_zetr_ddl_i_exp_head IMPLEMENTATION.
                    <fs_update_data>  TYPE any,
                    <fs_export_value> TYPE any.
 
+    " FOB dağıtımı (action SaveFobDistribution) - DB yazımı save aşamasında
+    LOOP AT lcl_fob_buffer=>mt_fob ASSIGNING FIELD-SYMBOL(<ls_fob>).
+      UPDATE zetr_t_r102
+         SET fob = @<ls_fob>-fob
+       WHERE filen = @<ls_fob>-filen
+         AND vbeln = @<ls_fob>-vbeln.
+    ENDLOOP.
+    CLEAR lcl_fob_buffer=>mt_fob.
+
     IF create-zetr_ddl_i_exp_head IS NOT INITIAL.
 
-      SELECT * FROM zetr_ddl_c_txt_typ WHERE language = @sy-langu INTO TABLE @DATA(lt_texts).
-      SELECT * FROM zetr_t_exp122                                 INTO TABLE @DATA(lt_bank_detail).
+      SELECT * FROM zetr_ddl_c_txt_typ WITH PRIVILEGED ACCESS WHERE language = @sy-langu INTO TABLE @DATA(lt_texts).
 
       LOOP AT create-zetr_ddl_i_exp_head INTO DATA(ls_create).
         APPEND INITIAL LINE TO lt_main ASSIGNING FIELD-SYMBOL(<ls_main>).
@@ -120,7 +184,8 @@ CLASS lsc_zetr_ddl_i_exp_head IMPLEMENTATION.
         TRY.
             <ls_main>-ernam = cl_abap_context_info=>get_user_business_partner_id( ).
           CATCH cx_abap_context_info_error.
-            "handle exception
+            " İş ortağı bulunamazsa teknik kullanıcı adı yazılır
+            <ls_main>-ernam = cl_abap_context_info=>get_user_technical_name( ).
         ENDTRY.
       ENDLOOP.
 
@@ -185,7 +250,8 @@ CLASS lsc_zetr_ddl_i_exp_head IMPLEMENTATION.
         TRY.
             ls_r101-aenam = cl_abap_context_info=>get_user_business_partner_id( ).
           CATCH cx_abap_context_info_error.
-            "handle exception
+            " İş ortağı bulunamazsa teknik kullanıcı adı yazılır
+            ls_r101-aenam = cl_abap_context_info=>get_user_technical_name( ).
         ENDTRY.
 
         MODIFY zetr_t_r101 FROM @ls_r101.
@@ -287,6 +353,10 @@ CLASS lhc_zetr_ddl_i_exp_head DEFINITION INHERITING FROM cl_abap_behavior_handle
       IMPORTING keys REQUEST requested_authorizations FOR zetr_ddl_i_exp_head RESULT result.
     METHODS releasetoaccounting FOR MODIFY
       IMPORTING keys FOR ACTION zetr_ddl_i_exp_head~releasetoaccounting.
+    METHODS closedexport FOR MODIFY
+      IMPORTING keys FOR ACTION zetr_ddl_i_exp_head~closedexport.
+    METHODS savefobdistribution FOR MODIFY
+      IMPORTING keys FOR ACTION zetr_ddl_i_exp_head~savefobdistribution.
     METHODS validategeneral FOR VALIDATE ON SAVE
       IMPORTING keys FOR zetr_ddl_i_exp_head~validategeneral.
 
@@ -328,7 +398,7 @@ CLASS lhc_zetr_ddl_i_exp_head IMPLEMENTATION.
     DATA(ls_mapped)   = mapped.
     DATA(ls_entities) = entities.
     DATA lv_filen   TYPE zetr_e_filen.
-    DATA(lv_nr_range_nr) = VALUE char2( ).
+    DATA lv_nr_range_nr TYPE c LENGTH 2.
 
     IF ls_entities IS NOT INITIAL.
 
@@ -421,7 +491,343 @@ CLASS lhc_zetr_ddl_i_exp_head IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD releasetoaccounting.
-    DATA(lv_deneme) = 1.
+    READ ENTITIES OF zetr_ddl_i_exp_head IN LOCAL MODE
+      ENTITY zetr_ddl_i_exp_head
+      FIELDS ( isaccounting )
+      WITH CORRESPONDING #( keys )
+      RESULT DATA(lt_head)
+      FAILED DATA(ls_read_failed).
+
+    failed-zetr_ddl_i_exp_head = CORRESPONDING #( ls_read_failed-zetr_ddl_i_exp_head ).
+    IF lt_head IS INITIAL.
+      RETURN.
+    ENDIF.
+
+    " DB yazımı save aşamasında (save_modified) yapılır
+    MODIFY ENTITIES OF zetr_ddl_i_exp_head IN LOCAL MODE
+      ENTITY zetr_ddl_i_exp_head
+      UPDATE FIELDS ( isaccounting )
+      WITH VALUE #( FOR ls_head IN lt_head
+                    ( %tky         = ls_head-%tky
+                      isaccounting = COND #( WHEN ls_head-isaccounting = abap_true
+                                             THEN abap_false
+                                             ELSE abap_true ) ) )
+      FAILED DATA(ls_upd_failed).
+
+    IF ls_upd_failed-zetr_ddl_i_exp_head IS NOT INITIAL.
+      failed-zetr_ddl_i_exp_head = CORRESPONDING #( ls_upd_failed-zetr_ddl_i_exp_head ).
+      RETURN.
+    ENDIF.
+
+    APPEND VALUE #( %msg = new_message( id       = 'ZETR_EXP'
+                                        number   = '004'
+                                        severity = if_abap_behv_message=>severity-success ) ) TO reported-zetr_ddl_i_exp_head.
+  ENDMETHOD.
+
+  METHOD closedexport.
+    READ ENTITIES OF zetr_ddl_i_exp_head IN LOCAL MODE
+      ENTITY zetr_ddl_i_exp_head
+      FIELDS ( clsed )
+      WITH CORRESPONDING #( keys )
+      RESULT DATA(lt_head)
+      FAILED DATA(ls_read_failed).
+
+    failed-zetr_ddl_i_exp_head = CORRESPONDING #( ls_read_failed-zetr_ddl_i_exp_head ).
+    IF lt_head IS INITIAL.
+      RETURN.
+    ENDIF.
+
+    " DB yazımı save aşamasında (save_modified) yapılır
+    MODIFY ENTITIES OF zetr_ddl_i_exp_head IN LOCAL MODE
+      ENTITY zetr_ddl_i_exp_head
+      UPDATE FIELDS ( clsed )
+      WITH VALUE #( FOR ls_head IN lt_head
+                    ( %tky  = ls_head-%tky
+                      clsed = COND #( WHEN ls_head-clsed = abap_true
+                                      THEN abap_false
+                                      ELSE abap_true ) ) )
+      FAILED DATA(ls_upd_failed).
+
+    IF ls_upd_failed-zetr_ddl_i_exp_head IS NOT INITIAL.
+      failed-zetr_ddl_i_exp_head = CORRESPONDING #( ls_upd_failed-zetr_ddl_i_exp_head ).
+      RETURN.
+    ENDIF.
+
+    APPEND VALUE #( %msg = new_message( id       = 'ZETR_EXP'
+                                        number   = '006'
+                                        severity = if_abap_behv_message=>severity-success ) ) TO reported-zetr_ddl_i_exp_head.
+  ENDMETHOD.
+
+  METHOD savefobdistribution.
+
+    TYPES:
+      BEGIN OF ty_fob_line,
+        billing_document TYPE string,
+        fob_amount       TYPE string,
+      END OF ty_fob_line,
+
+      BEGIN OF ty_fob_update,
+        vbeln TYPE zetr_t_r102-vbeln,
+        fob   TYPE zetr_t_r102-fob,
+      END OF ty_fob_update,
+
+      tt_fob_line   TYPE STANDARD TABLE OF ty_fob_line
+        WITH EMPTY KEY,
+
+      tt_fob_update TYPE STANDARD TABLE OF ty_fob_update
+        WITH EMPTY KEY.
+
+    DATA:
+      lt_fob_json      TYPE tt_fob_line,
+      lt_fob_update    TYPE tt_fob_update,
+      lv_json          TYPE string,
+      lv_total         TYPE decfloat34,
+      lv_vbeln         TYPE zetr_t_r102-vbeln,
+      lv_fob_val       TYPE zetr_t_r102-fob,
+      lv_current_shpno TYPE zetr_t_r101-shpno,
+      lv_current_total TYPE decfloat34,
+      lv_shpno         TYPE zetr_e_shpno.
+
+    READ TABLE keys
+      INTO DATA(ls_key)
+      INDEX 1.
+
+    IF sy-subrc <> 0 OR ls_key IS INITIAL.
+      RETURN.
+    ENDIF.
+
+    lv_json = ls_key-%param-fobdata.
+
+    " JSON -> internal table
+    /ui2/cl_json=>deserialize(
+      EXPORTING
+        json        = lv_json
+        pretty_name = /ui2/cl_json=>pretty_mode-camel_case
+      CHANGING
+        data        = lt_fob_json
+    ).
+
+    " JSON boşsa hata
+    IF lt_fob_json IS INITIAL.
+
+      APPEND VALUE #(
+        %tky = ls_key-%tky
+        %msg = new_message(
+          id       = 'ZETR_EXP'
+          number   = '010'
+          severity = if_abap_behv_message=>severity-error
+        )
+      ) TO reported-zetr_ddl_i_exp_head.
+
+      APPEND VALUE #(
+        %tky = ls_key-%tky
+      ) TO failed-zetr_ddl_i_exp_head.
+
+      RETURN.
+
+    ENDIF.
+
+    CLEAR:
+      lv_total,
+      lt_fob_update.
+
+    " ─────────────────────────────────────────────────────────────
+    " 1. Aşama: Verileri doğrula ve toplam FOB değerini hesapla
+    " ─────────────────────────────────────────────────────────────
+    LOOP AT lt_fob_json ASSIGNING FIELD-SYMBOL(<fs_fob>).
+
+      CLEAR:
+        lv_vbeln,
+        lv_fob_val.
+
+      " Fatura numarasını SAP internal formata çevir
+      " 90000091 -> 0090000091
+      lv_vbeln = |{
+        <fs_fob>-billing_document
+        ALPHA = IN
+      }|.
+
+      " FOB değerini decimal alana çevir
+      TRY.
+
+          lv_fob_val = CONV #(
+            <fs_fob>-fob_amount
+          ).
+
+        CATCH cx_sy_conversion_no_number
+              cx_sy_conversion_overflow.
+
+          APPEND VALUE #(
+            %tky = ls_key-%tky
+            %msg = new_message_with_text(
+              severity = if_abap_behv_message=>severity-error
+              text     = |{
+                <fs_fob>-billing_document
+              } faturası için FOB değeri geçersiz.|
+            )
+          ) TO reported-zetr_ddl_i_exp_head.
+
+          APPEND VALUE #(
+            %tky = ls_key-%tky
+          ) TO failed-zetr_ddl_i_exp_head.
+
+          RETURN.
+
+      ENDTRY.
+
+      " Negatif değer kontrolü
+      IF lv_fob_val < 0.
+
+        APPEND VALUE #(
+          %tky = ls_key-%tky
+          %msg = new_message_with_text(
+            severity = if_abap_behv_message=>severity-error
+            text     = |FOB değeri negatif olamaz: { lv_vbeln }|
+          )
+        ) TO reported-zetr_ddl_i_exp_head.
+
+        APPEND VALUE #(
+          %tky = ls_key-%tky
+        ) TO failed-zetr_ddl_i_exp_head.
+
+        RETURN.
+
+      ENDIF.
+
+      " Faturanın tabloda olup olmadığını güncellemeden kontrol et
+      SELECT SINGLE @abap_true
+        FROM zetr_t_r102
+        WHERE filen = @ls_key-filen
+          AND vbeln = @lv_vbeln
+        INTO @DATA(lv_invoice_exists).
+
+      IF sy-subrc <> 0.
+
+        APPEND VALUE #(
+          %tky = ls_key-%tky
+          %msg = new_message_with_text(
+            severity = if_abap_behv_message=>severity-error
+            text     = |{
+              lv_vbeln
+            } numaralı fatura ZETR_T_R102 tablosunda bulunamadı.|
+          )
+        ) TO reported-zetr_ddl_i_exp_head.
+
+        APPEND VALUE #(
+          %tky = ls_key-%tky
+        ) TO failed-zetr_ddl_i_exp_head.
+
+        RETURN.
+
+      ENDIF.
+
+      APPEND VALUE #(
+        vbeln = lv_vbeln
+        fob   = lv_fob_val
+      ) TO lt_fob_update.
+
+      lv_total = lv_total + lv_fob_val.
+
+    ENDLOOP.
+
+    " ─────────────────────────────────────────────────────────────
+    " 2. Aşama: R101 üzerindeki mevcut SHPNO değerini kontrol et
+    " ─────────────────────────────────────────────────────────────
+    SELECT SINGLE shpno
+      FROM zetr_t_r101
+      WHERE filen = @ls_key-filen
+      INTO @lv_current_shpno.
+
+    IF sy-subrc <> 0.
+
+      APPEND VALUE #(
+        %tky = ls_key-%tky
+        %msg = new_message_with_text(
+          severity = if_abap_behv_message=>severity-error
+          text     = |{
+            ls_key-filen
+          } numaralı ihracat dosyası ZETR_T_R101 tablosunda bulunamadı.|
+        )
+      ) TO reported-zetr_ddl_i_exp_head.
+
+      APPEND VALUE #(
+        %tky = ls_key-%tky
+      ) TO failed-zetr_ddl_i_exp_head.
+
+      RETURN.
+
+    ENDIF.
+
+    lv_current_total = CONV decfloat34( lv_current_shpno ).
+
+    " Mevcut SHPNO, girilen FOB toplamından büyükse işlemi durdur
+    IF  lv_total > lv_current_total .
+
+      APPEND VALUE #(
+        %tky = ls_key-%tky
+        %msg = new_message_with_text(
+          severity = if_abap_behv_message=>severity-error
+          text     = |Mevcut FOB$ değerinden büyük değer girilemez.|
+        )
+      ) TO reported-zetr_ddl_i_exp_head.
+
+      APPEND VALUE #(
+        %tky = ls_key-%tky
+      ) TO failed-zetr_ddl_i_exp_head.
+
+      RETURN.
+
+    ENDIF.
+
+    " ─────────────────────────────────────────────────────────────
+    " 3. Aşama: R102 FOB değerleri save aşamasında yazılır (lcl_fob_buffer),
+    "           toplam FOB R101-SHPNO alanına EML ile aktarılır
+    " ─────────────────────────────────────────────────────────────
+    DELETE lcl_fob_buffer=>mt_fob WHERE filen = ls_key-filen.
+    LOOP AT lt_fob_update ASSIGNING FIELD-SYMBOL(<fs_update>).
+      APPEND VALUE #( filen = ls_key-filen
+                      vbeln = <fs_update>-vbeln
+                      fob   = <fs_update>-fob ) TO lcl_fob_buffer=>mt_fob.
+    ENDLOOP.
+
+    lv_shpno = CONV zetr_e_shpno( lv_total ).
+
+    MODIFY ENTITIES OF zetr_ddl_i_exp_head IN LOCAL MODE
+      ENTITY zetr_ddl_i_exp_head
+      UPDATE FIELDS ( shpno )
+      WITH VALUE #( ( %tky  = ls_key-%tky
+                      shpno = lv_shpno ) )
+      FAILED DATA(ls_upd_failed).
+
+    IF ls_upd_failed-zetr_ddl_i_exp_head IS NOT INITIAL.
+      DELETE lcl_fob_buffer=>mt_fob WHERE filen = ls_key-filen.
+
+      APPEND VALUE #(
+        %tky = ls_key-%tky
+        %msg = new_message_with_text(
+          severity = if_abap_behv_message=>severity-error
+          text     = |{
+            ls_key-filen
+          } numaralı ihracat dosyası güncellenemedi.|
+        )
+      ) TO reported-zetr_ddl_i_exp_head.
+
+      APPEND VALUE #(
+        %tky = ls_key-%tky
+      ) TO failed-zetr_ddl_i_exp_head.
+
+      RETURN.
+    ENDIF.
+
+    APPEND VALUE #(
+      %tky = ls_key-%tky
+      %msg = new_message(
+        id       = 'ZETR_EXP'
+        number   = '011'
+        severity = if_abap_behv_message=>severity-success
+      )
+    ) TO reported-zetr_ddl_i_exp_head.
+
   ENDMETHOD.
 
   METHOD validategeneral.

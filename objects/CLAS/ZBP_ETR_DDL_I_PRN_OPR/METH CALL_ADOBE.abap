@@ -8,11 +8,15 @@
                                                                                       comm_system_id = iv_comm_system_id
                                                                                       service_id     = iv_service_id ).
           CATCH cx_http_dest_provider_error INTO DATA(lo_error).
+            ev_response_text = lo_error->get_text( ).
+            RETURN.
         ENDTRY.
 
         TRY.
             DATA(lo_client) = cl_web_http_client_manager=>create_by_http_destination( lo_dest ).
           CATCH cx_web_http_client_error INTO DATA(lo_client_error).
+            ev_response_text = lo_client_error->get_text( ).
+            RETURN.
         ENDTRY.
 
         DATA(lo_request) = lo_client->get_http_request( ).
@@ -41,9 +45,12 @@
         TRY.
             DATA(lo_response) = lo_client->execute( i_method  = if_web_http_client=>post ).
           CATCH  cx_web_http_client_error INTO lo_client_error.
+            ev_response_text = lo_client_error->get_text( ).
+            RETURN.
         ENDTRY.
         DATA(lv_response) = lo_response->get_text( ).
         DATA(ls_status)   = lo_response->get_status( ).
+        ev_response_code  = ls_status-code.
 
         TRY.
             CALL METHOD /ui2/cl_json=>deserialize

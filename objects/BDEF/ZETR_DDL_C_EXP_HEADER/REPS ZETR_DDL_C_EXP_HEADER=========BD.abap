@@ -9,10 +9,10 @@ define behavior for ZETR_DDL_C_EXP_HEADER
   use delete;
 
 
-  action releaseToAccounting;
-  action ClosedExport;
+  use action releaseToAccounting;
+  use action ClosedExport;
   action SearchBankAccount;
-  action SaveFobDistribution parameter ZETR_DDL_I_FOB_INPUT;
+  use action SaveFobDistribution;
 
 
 

@@ -1,3 +1,13 @@
+"! Save-phase buffer: journal entry log lines (ZETR_T_EXP130) collected by
+"! action onSave are written in the saver (RAP transactional contract).
+CLASS lcl_costing_buffer DEFINITION FINAL.
+  PUBLIC SECTION.
+    CLASS-DATA mt_log_journal_entry TYPE STANDARD TABLE OF zetr_t_exp130 WITH EMPTY KEY.
+ENDCLASS.
+
+CLASS lcl_costing_buffer IMPLEMENTATION.
+ENDCLASS.
+
 CLASS lhc_zetr_ddl_c_costing DEFINITION INHERITING FROM cl_abap_behavior_handler.
   PRIVATE SECTION.
 
@@ -41,8 +51,8 @@ CLASS lhc_zetr_ddl_c_costing IMPLEMENTATION.
 
 
 
-    SELECT * FROM zetr_t_exp120 INTO TABLE @DATA(lt_costing_account).
-    SELECT * FROM zetr_t_exp129 INTO TABLE @DATA(lt_tax_account).
+    SELECT ctype, saknr FROM zetr_t_exp120 INTO TABLE @DATA(lt_costing_account).
+    SELECT vergikodu, kalem, kosul FROM zetr_t_exp129 INTO TABLE @DATA(lt_tax_account).
 
     IF ls_key-%param-_table IS NOT INITIAL.
 
@@ -58,14 +68,8 @@ CLASS lhc_zetr_ddl_c_costing IMPLEMENTATION.
         INTO TABLE @DATA(lt_invoice_item).
     ENDIF.
 
-    SELECT SINGLE *
-             FROM zetr_ddl_i_vorgang
-            WHERE vorgang = @ls_headers-process
-             INTO @DATA(ls_vorgang).
-
     ls_header = VALUE #( original_reference_document_ty = cv_original_refdoc_type
                          business_transaction_type      = cv_business_trans_type
-                        " accounting_document_type       = ls_vorgang-blart
                          accounting_document_type       = ls_headers-document_type
                          document_reference_id          = ls_headers-reference
                          document_header_text           = ls_headers-text
@@ -215,26 +219,32 @@ CLASS lhc_zetr_ddl_c_costing IMPLEMENTATION.
                                                 number   = '005'
                                                 v1       = lv_accountingdoc
                                                 severity = if_abap_behv_message=>severity-success ) ) TO reported-zetr_ddl_c_costing.
+            DATA lv_ernam TYPE zetr_t_exp130-ernam.
             TRY.
-
-                APPEND VALUE zetr_t_exp130( filen         = ls_invoice_item-filen
-                                            company_code  = ls_headers-company_code
-                                            journal_entry = lv_accountingdoc
-                                            fiscal_year   = lv_fiscalyear
-                                            erdat         = cl_abap_context_info=>get_system_date( )
-                                            erzet         = cl_abap_context_info=>get_system_time( )
-                                            ernam         = cl_abap_context_info=>get_user_business_partner_id( ) ) TO lt_log_journal_entry.
-
+                lv_ernam = cl_abap_context_info=>get_user_business_partner_id( ).
               CATCH cx_abap_context_info_error.
+                " İş ortağı bulunamazsa teknik kullanıcı adı yazılır; log kaydı kaybolmaz
+                lv_ernam = cl_abap_context_info=>get_user_technical_name( ).
             ENDTRY.
+
+            APPEND VALUE zetr_t_exp130( filen         = ls_invoice_item-filen
+                                        company_code  = ls_headers-company_code
+                                        journal_entry = lv_accountingdoc
+                                        fiscal_year   = lv_fiscalyear
+                                        erdat         = cl_abap_context_info=>get_system_date( )
+                                        erzet         = cl_abap_context_info=>get_system_time( )
+                                        ernam         = lv_ernam ) TO lt_log_journal_entry.
           ENDIF.
         ENDLOOP.
 
-        IF lt_log_journal_entry[] IS NOT INITIAL.
-          MODIFY zetr_t_exp130 FROM TABLE @lt_log_journal_entry.
-        ENDIF.
+        " Log kaydı save aşamasında (save_modified) yazılır
+        APPEND LINES OF lt_log_journal_entry TO lcl_costing_buffer=>mt_log_journal_entry.
 
-      CATCH cx_soap_destination_error cx_ai_system_fault.
+      CATCH cx_soap_destination_error cx_ai_system_fault INTO DATA(lx_soap).
+        " Yevmiye servisine ulaşılamadı: kullanıcıya hata dönülür
+        APPEND VALUE #( %msg = new_message_with_text( severity = if_abap_behv_message=>severity-error
+                                                      text     = lx_soap->get_text( ) ) ) TO reported-zetr_ddl_c_costing.
+        APPEND VALUE #( %cid = ls_key-%cid ) TO failed-zetr_ddl_c_costing.
     ENDTRY.
 
   ENDMETHOD.
@@ -253,9 +263,14 @@ ENDCLASS.
 CLASS lsc_zetr_ddl_c_costing IMPLEMENTATION.
 
   METHOD save_modified.
+    IF lcl_costing_buffer=>mt_log_journal_entry IS NOT INITIAL.
+      MODIFY zetr_t_exp130 FROM TABLE @lcl_costing_buffer=>mt_log_journal_entry.
+      CLEAR lcl_costing_buffer=>mt_log_journal_entry.
+    ENDIF.
   ENDMETHOD.
 
   METHOD cleanup_finalize.
+    CLEAR lcl_costing_buffer=>mt_log_journal_entry.
   ENDMETHOD.
 
 ENDCLASS.

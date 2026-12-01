@@ -17,6 +17,8 @@ authorization master ( instance )
   validation validateGeneral on save { create; update; }
 
   action releaseToAccounting;
+  action ClosedExport;
+  action SaveFobDistribution parameter ZETR_DDL_I_FOB_INPUT;
 
 
 

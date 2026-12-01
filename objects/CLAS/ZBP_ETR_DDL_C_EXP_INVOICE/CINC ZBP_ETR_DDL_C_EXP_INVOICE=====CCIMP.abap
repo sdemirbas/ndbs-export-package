@@ -1,3 +1,31 @@
+"! Save-phase buffer: ZETR_T_R101 values calculated by action Added are
+"! written in the saver (RAP transactional contract).
+CLASS lcl_invoice_buffer DEFINITION FINAL.
+  PUBLIC SECTION.
+    TYPES: BEGIN OF ty_header,
+             filen       TYPE zetr_t_r101-filen,
+             pymty       TYPE zetr_t_r101-pymty,
+             inc01       TYPE zetr_t_r101-inc01,
+             inc02       TYPE zetr_t_r101-inc02,
+             trnty       TYPE zetr_t_r101-trnty,
+             desco       TYPE zetr_t_r101-desco,
+             brgew       TYPE zetr_t_r101-brgew,
+             brgew_gewei TYPE zetr_t_r101-brgew_gewei,
+             ntgew       TYPE zetr_t_r101-ntgew,
+             ntgew_gewei TYPE zetr_t_r101-ntgew_gewei,
+             volum       TYPE zetr_t_r101-volum,
+             gewei       TYPE zetr_t_r101-gewei,
+             bfrrp       TYPE zetr_t_r101-bfrrp,
+             extfn       TYPE zetr_t_r101-extfn,
+           END OF ty_header,
+           tt_header TYPE STANDARD TABLE OF ty_header WITH EMPTY KEY.
+
+    CLASS-DATA mt_header TYPE tt_header.
+ENDCLASS.
+
+CLASS lcl_invoice_buffer IMPLEMENTATION.
+ENDCLASS.
+
 CLASS lhc_zetr_ddl_c_exp_invoice DEFINITION INHERITING FROM cl_abap_behavior_handler.
   PRIVATE SECTION.
 
@@ -51,7 +79,7 @@ CLASS lhc_zetr_ddl_c_exp_invoice IMPLEMENTATION.
 
     IF invoice_key-%param IS NOT INITIAL.
       DATA(lv_invoice_keys) = invoice_key-%param-content.
-      lv_export_no = CONV zetr_e_filen( invoice_key-%param-document  ).
+      lv_export_no = invoice_key-%param-document.
 
       SPLIT lv_invoice_keys AT ';' INTO TABLE lt_split.
 
@@ -131,9 +159,9 @@ CLASS lhc_zetr_ddl_c_exp_invoice IMPLEMENTATION.
                                           number   = '000'
                                           severity = if_abap_behv_message=>severity-success
                                           v1       = |{ <fs_invoices>-billingdocument } eklenmiştir.| )
-                      %key = invoice_key-%param-document ) TO reported-zetr_ddl_c_exp_invoice.
+                      %key-billingdocument = invoice_key-%param-document ) TO reported-zetr_ddl_c_exp_invoice.
 
-      APPEND VALUE #( %tky = invoice_key-%param-document ) TO result.
+      APPEND VALUE #( %tky-billingdocument = invoice_key-%param-document ) TO result.
     ENDLOOP.
 
 
@@ -213,22 +241,22 @@ CLASS lhc_zetr_ddl_c_exp_invoice IMPLEMENTATION.
     ENDIF.
 
     IF sy-subrc = 0.
-
-      UPDATE zetr_t_r101
-         SET pymty       = @ls_bill-customerpaymentterms,
-             inc01       = @ls_bill-incotermsclassification,
-             inc02       = @ls_bill-incotermstransferlocation,
-             trnty       = @ls_sales-shippingtype,
-             desco       = @ls_customer_country-country,
-             brgew       = @lv_gross_total,
-             brgew_gewei = @lv_weight_unit,
-             ntgew       = @lv_net_total,
-             ntgew_gewei = @lv_weight_unit,
-             volum       = @lv_vol_total,
-             gewei       = @lv_volume_unit,
-             bfrrp       = @lv_person,
-             extfn       = @lv_invoiceid
-       WHERE filen       = @lv_export_no.
+      " R101 güncellemesi save aşamasında (saver SAVE) yapılır
+      DELETE lcl_invoice_buffer=>mt_header WHERE filen = lv_export_no.
+      APPEND VALUE #( filen       = lv_export_no
+                      pymty       = ls_bill-customerpaymentterms
+                      inc01       = ls_bill-incotermsclassification
+                      inc02       = ls_bill-incotermstransferlocation
+                      trnty       = ls_sales-shippingtype
+                      desco       = ls_customer_country-country
+                      brgew       = lv_gross_total
+                      brgew_gewei = lv_weight_unit
+                      ntgew       = lv_net_total
+                      ntgew_gewei = lv_weight_unit
+                      volum       = lv_vol_total
+                      gewei       = lv_volume_unit
+                      bfrrp       = lv_person
+                      extfn       = lv_invoiceid ) TO lcl_invoice_buffer=>mt_header.
     ENDIF.
 
   ENDMETHOD.
@@ -259,12 +287,31 @@ CLASS lsc_zetr_ddl_c_exp_invoice IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD save.
+    LOOP AT lcl_invoice_buffer=>mt_header ASSIGNING FIELD-SYMBOL(<ls_header>).
+      UPDATE zetr_t_r101
+         SET pymty       = @<ls_header>-pymty,
+             inc01       = @<ls_header>-inc01,
+             inc02       = @<ls_header>-inc02,
+             trnty       = @<ls_header>-trnty,
+             desco       = @<ls_header>-desco,
+             brgew       = @<ls_header>-brgew,
+             brgew_gewei = @<ls_header>-brgew_gewei,
+             ntgew       = @<ls_header>-ntgew,
+             ntgew_gewei = @<ls_header>-ntgew_gewei,
+             volum       = @<ls_header>-volum,
+             gewei       = @<ls_header>-gewei,
+             bfrrp       = @<ls_header>-bfrrp,
+             extfn       = @<ls_header>-extfn
+       WHERE filen       = @<ls_header>-filen.
+    ENDLOOP.
   ENDMETHOD.
 
   METHOD cleanup.
+    CLEAR lcl_invoice_buffer=>mt_header.
   ENDMETHOD.
 
   METHOD cleanup_finalize.
+    CLEAR lcl_invoice_buffer=>mt_header.
   ENDMETHOD.
 
 ENDCLASS.

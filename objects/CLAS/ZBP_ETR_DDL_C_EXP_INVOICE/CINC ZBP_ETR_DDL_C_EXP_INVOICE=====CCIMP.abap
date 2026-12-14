@@ -167,17 +167,40 @@ CLASS lhc_zetr_ddl_c_exp_invoice IMPLEMENTATION.
 
 
 
-    LOOP AT lt_billingdocumentitem ASSIGNING FIELD-SYMBOL(<ls_item>).
-      IF lv_weight_unit IS INITIAL.
-        lv_weight_unit = <ls_item>-itemweightunit.
-      ENDIF.
+    " Ağırlık toplamı: ağırlığı olmayan kalemler atlanır, farklı birimler
+    " KG'ye çevrilerek toplanır (ör. KG + G karışık faturalar)
+    CONSTANTS lc_weight_unit TYPE msehi VALUE 'KG'.
+    DATA(lo_uom) = cl_uom_conversion=>create( ).
+    DATA: lv_item_gross   TYPE brgew_15,
+          lv_item_net     TYPE ntgew_15,
+          lv_weight_error TYPE abap_boolean.
 
-      IF <ls_item>-itemweightunit = lv_weight_unit.
-        lv_gross_total = lv_gross_total + <ls_item>-itemgrossweight.
-        lv_net_total   = lv_net_total   + <ls_item>-itemnetweight.
-      ELSE.
-        CLEAR: lv_gross_total, lv_net_total.
-        lv_weight_unit = ''.
+    LOOP AT lt_billingdocumentitem ASSIGNING FIELD-SYMBOL(<ls_item>).
+      IF <ls_item>-itemgrossweight IS NOT INITIAL OR <ls_item>-itemnetweight IS NOT INITIAL.
+        IF <ls_item>-itemweightunit = lc_weight_unit.
+          lv_item_gross = <ls_item>-itemgrossweight.
+          lv_item_net   = <ls_item>-itemnetweight.
+        ELSE.
+          lo_uom->unit_conversion_simple( EXPORTING  input    = <ls_item>-itemgrossweight
+                                                     unit_in  = <ls_item>-itemweightunit
+                                                     unit_out = lc_weight_unit
+                                          IMPORTING  output   = lv_item_gross
+                                          EXCEPTIONS OTHERS   = 1 ).
+          IF sy-subrc = 0.
+            lo_uom->unit_conversion_simple( EXPORTING  input    = <ls_item>-itemnetweight
+                                                       unit_in  = <ls_item>-itemweightunit
+                                                       unit_out = lc_weight_unit
+                                            IMPORTING  output   = lv_item_net
+                                            EXCEPTIONS OTHERS   = 1 ).
+          ENDIF.
+          IF sy-subrc <> 0.
+            lv_weight_error = abap_true.
+          ENDIF.
+        ENDIF.
+
+        lv_gross_total = lv_gross_total + lv_item_gross.
+        lv_net_total   = lv_net_total   + lv_item_net.
+        CLEAR: lv_item_gross, lv_item_net.
       ENDIF.
 
       " Volume Unit kontrolü
@@ -193,11 +216,14 @@ CLASS lhc_zetr_ddl_c_exp_invoice IMPLEMENTATION.
       ENDIF.
     ENDLOOP.
 
-    IF lv_weight_unit IS INITIAL.
+    IF lv_weight_error = abap_true.
+      CLEAR: lv_gross_total, lv_net_total.
       APPEND VALUE #( %msg = new_message( id       = 'ZETR_COMMON'
                                           number   = '002'
                                           severity = if_abap_behv_message=>severity-warning
-                                          v1       = 'Ağırlık birimleri farklı olduğu için toplam yapılamadı.' ) ) TO reported-zetr_ddl_c_exp_invoice.
+                                          v1       = 'Ağırlık birimleri KG''ye çevrilemediği için toplam yapılamadı.' ) ) TO reported-zetr_ddl_c_exp_invoice.
+    ELSEIF lv_gross_total IS NOT INITIAL OR lv_net_total IS NOT INITIAL.
+      lv_weight_unit = lc_weight_unit.
     ENDIF.
 
     IF lv_volume_unit IS INITIAL.
@@ -227,11 +253,11 @@ CLASS lhc_zetr_ddl_c_exp_invoice IMPLEMENTATION.
        INTO @DATA(lv_person).
 
 
+      " e-Fatura numarası verilmişse (durumundan bağımsız) dosyaya alınır
       SELECT SINGLE invoiceid
       FROM zetr_ddl_i_outgoing_invoices
-      WHERE ( Response = 'X' OR Response = '0' OR Response = '2' )
-      AND ( StatusCode IS NOT INITIAL OR StatusCode NE '2' )
-      AND  documentnumber EQ @ls_bill-billingdocument
+      WHERE documentnumber EQ @ls_bill-billingdocument
+        AND invoiceid      IS NOT INITIAL
       INTO @DATA(lv_invoiceid).
 
     ENDIF.

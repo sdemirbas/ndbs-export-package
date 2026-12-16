@@ -253,11 +253,13 @@ CLASS lhc_zetr_ddl_c_exp_invoice IMPLEMENTATION.
        INTO @DATA(lv_person).
 
 
-      " e-Fatura numarası verilmişse (durumundan bağımsız) dosyaya alınır
+      " e-Fatura numarası: yanıt X/0/2 ve statü dolu ve 2'den farklı ise alınır
       SELECT SINGLE invoiceid
       FROM zetr_ddl_i_outgoing_invoices
       WHERE documentnumber EQ @ls_bill-billingdocument
-        AND invoiceid      IS NOT INITIAL
+        AND ( response EQ 'X' OR response EQ '0' OR response EQ '2' )
+        AND statuscode IS NOT INITIAL
+        AND statuscode NE '2'
       INTO @DATA(lv_invoiceid).
 
     ENDIF.

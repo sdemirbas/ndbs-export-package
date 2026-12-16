@@ -7,9 +7,9 @@
     "DDLXNAME":"ZETR_E_DOC_TYPE",
     "VERSION":"A",
     "CHANGED_BY":"SAP_CUSTOMER",
-    "CHANGED_ON":"2023-11-23",
-    "CHANGED_AT":"13:33:01",
-    "UUID":"77E41BC4D9AD1EDEA2C09A512D399EA9",
+    "CHANGED_ON":"2026-12-16",
+    "CHANGED_AT":"07:22:36",
+    "UUID":"FA163EBBCF7E1FE1BEA42EF240728D5A",
     "ABAP_LANGUAGE_VERSION":"5"
    }
   ]
@@ -34,7 +34,7 @@
     "DDLXNAME":"ZETR_E_DOC_TYPE",
     "VERSION":"A",
     "UUID":"",
-    "SOURCE":"@Metadata.layer: #CORE\r\n@UI:{\r\nheaderInfo:{\r\n                typeNamePlural: 'İhracat dosya türü',\r\n                typeName: 'İhracat dosya türü',\r\n                title:{ type: #STANDARD, label: 'İhracat dosya türü', value: 'ExportType' }\r\n    }\r\n}\r\nannotate entity ZETR_DDL_C_DOC_TYPE with\r\n{\r\n  @UI.facet: [ { id:              'Layout',\r\n                 purpose:         #STANDARD,\r\n                 type:            #IDENTIFICATION_REFERENCE,\r\n                 label:           'İhracat dosya türü',\r\n                 position:        10 }\r\n               ]\r\n  @UI: { lineItem:       [ { position: 10, importance: #HIGH } ],\r\n         selectionField: [ { position: 10 } ],\r\n         identification: [{ position: 10 }] }\r\n  ExportType;\r\n  //lineItem:       [ { position: 15, importance: #HIGH } ],\r\n  @UI: {\r\n       selectionField: [ { position: 15 } ],\r\n       identification: [{ position: 15 }] }\r\n  Description;\r\n\r\n  @UI: { lineItem:       [ { position: 20, importance: #HIGH } ],\r\n         selectionField: [ { position: 20 } ],\r\n         identification: [{ position: 20 }] }\r\n  Numke;\r\n\r\n  @UI: { lineItem:       [ { position: 30, importance: #HIGH } ],\r\n   selectionField: [ { position: 30 } ],\r\n   identification: [{ position: 30 }] }\r\n  Numki;\r\n\r\n  @UI: { lineItem:       [ { position: 40, importance: #HIGH } ],\r\n  selectionField: [ { position: 40 } ],\r\n  identification: [{ position: 40 }] }\r\n  @Consumption :{\r\n   valueHelpDefinition:[{ entity :{ name :'ZETR_DDL_I_SCREEN_LAYOUT', element: 'Scrly' } } ],\r\n   filter: {selectionType: #SINGLE, multipleSelections: false}\r\n  }\r\n  ScreenLayout;\r\n\r\n  @UI: { lineItem:       [ { position: 50, importance: #HIGH } ],\r\n  selectionField: [ { position: 50 } ],\r\n  identification: [{ position: 50 }] }\r\n  PrintGroup;\r\n\r\n  @UI: { lineItem:       [ { position: 60, importance: #HIGH } ],\r\n  selectionField: [ { position: 60 } ],\r\n  identification: [{ position: 60 }] }\r\n  Tdobj;\r\n\r\n  @UI: { lineItem:       [ { position: 70, importance: #HIGH } ],\r\n  selectionField: [ { position: 70 } ],\r\n  identification: [{ position: 70 }] }\r\n  IsDocumentDateChanged;\r\n\r\n  @UI: { lineItem:       [ { position: 80, importance: #HIGH } ],\r\n  selectionField: [ { position: 80 } ],\r\n  identification: [{ position: 80 }] }\r\n  @Consumption : { valueHelpDefinition:[{ entity :{ name :'ZETR_DDL_VH_ACC_MNG', element: 'Value' } } ],\r\n                   filter: {selectionType: #SINGLE, multipleSelections: false}\r\n  }\r\n  Accmt;\r\n\r\n  @UI: { lineItem:       [ { position: 90, importance: #HIGH } ],\r\n  selectionField: [ { position: 90 } ],\r\n  identification: [{ position: 90 }] }\r\n  Acast;\r\n\r\n}"
+    "SOURCE":"@Metadata.layer: #CORE\r\n@UI:{\r\nheaderInfo:{\r\n                typeNamePlural: 'İhracat dosya türü',\r\n                typeName: 'İhracat dosya türü',\r\n                title:{ type: #STANDARD, label: 'İhracat dosya türü', value: 'ExportType' }\r\n    }\r\n}\r\nannotate entity ZETR_DDL_C_DOC_TYPE with\r\n{\r\n  @UI.facet: [ { id:              'Layout',\r\n                 purpose:         #STANDARD,\r\n                 type:            #IDENTIFICATION_REFERENCE,\r\n                 label:           'İhracat dosya türü',\r\n                 position:        10 }\r\n               ]\r\n  @UI: { lineItem:       [ { position: 10, importance: #HIGH } ],\r\n         selectionField: [ { position: 10 } ],\r\n         identification: [{ position: 10 }] }\r\n  ExportType;\r\n  @UI: { lineItem:       [ { position: 15, importance: #HIGH } ],\r\n       selectionField: [ { position: 15 } ],\r\n       identification: [{ position: 15 }] }\r\n  Description;\r\n\r\n  @UI: { lineItem:       [ { position: 20, importance: #HIGH } ],\r\n         selectionField: [ { position: 20 } ],\r\n         identification: [{ position: 20 }] }\r\n  Numke;\r\n\r\n  @UI: { lineItem:       [ { position: 30, importance: #HIGH } ],\r\n   selectionField: [ { position: 30 } ],\r\n   identification: [{ position: 30 }] }\r\n  Numki;\r\n\r\n  @UI: { lineItem:       [ { position: 40, importance: #HIGH } ],\r\n  selectionField: [ { position: 40 } ],\r\n  identification: [{ position: 40 }] }\r\n  @Consumption :{\r\n   valueHelpDefinition:[{ entity :{ name :'ZETR_DDL_I_SCREEN_LAYOUT', element: 'Scrly' } } ],\r\n   filter: {selectionType: #SINGLE, multipleSelections: false}\r\n  }\r\n  ScreenLayout;\r\n\r\n  @UI: { lineItem:       [ { position: 50, importance: #HIGH } ],\r\n  selectionField: [ { position: 50 } ],\r\n  identification: [{ position: 50 }] }\r\n  PrintGroup;\r\n\r\n  @UI: { lineItem:       [ { position: 60, importance: #HIGH } ],\r\n  selectionField: [ { position: 60 } ],\r\n  identification: [{ position: 60 }] }\r\n  Tdobj;\r\n\r\n  @UI: { lineItem:       [ { position: 70, importance: #HIGH } ],\r\n  selectionField: [ { position: 70 } ],\r\n  identification: [{ position: 70 }] }\r\n  IsDocumentDateChanged;\r\n\r\n  @UI: { lineItem:       [ { position: 80, importance: #HIGH } ],\r\n  selectionField: [ { position: 80 } ],\r\n  identification: [{ position: 80 }] }\r\n  @Consumption : { valueHelpDefinition:[{ entity :{ name :'ZETR_DDL_VH_ACC_MNG', element: 'Value' } } ],\r\n                   filter: {selectionType: #SINGLE, multipleSelections: false}\r\n  }\r\n  Accmt;\r\n\r\n  @UI: { lineItem:       [ { position: 90, importance: #HIGH } ],\r\n  selectionField: [ { position: 90 } ],\r\n  identification: [{ position: 90 }] }\r\n  Acast;\r\n\r\n}"
    }
   ]
  },
@@ -165,6 +165,20 @@
     "DDLXNAME":"ZETR_E_DOC_TYPE",
     "ELEMENT":"DESCRIPTION",
     "NAME":"UI.IDENTIFICATION$1$.POSITION",
+    "ELEMENT_TYPE":"S",
+    "VALUE":"15"
+   },
+   {
+    "DDLXNAME":"ZETR_E_DOC_TYPE",
+    "ELEMENT":"DESCRIPTION",
+    "NAME":"UI.LINEITEM$1$.IMPORTANCE",
+    "ELEMENT_TYPE":"S",
+    "VALUE":"#HIGH"
+   },
+   {
+    "DDLXNAME":"ZETR_E_DOC_TYPE",
+    "ELEMENT":"DESCRIPTION",
+    "NAME":"UI.LINEITEM$1$.POSITION",
     "ELEMENT_TYPE":"S",
     "VALUE":"15"
    },
@@ -479,8 +493,8 @@
     "EXTENDED_ARTIFACT":"ZETR_DDL_C_DOC_TYPE",
     "VARIANT":"",
     "LAYER":1500,
-    "DT_UUID":"77E41BC4D9AD1EDEA2C09A512D399EA9",
-    "RT_HASH":"6DFD81EC14C1CF11F6BED86896B660319048A548",
+    "DT_UUID":"FA163EBBCF7E1FE1BEA42EF240728D5A",
+    "RT_HASH":"1E9C73691C0A0075A767FFCA273B9153C9C5E2D4",
     "GEN_VERSION":"0",
     "TYPE":"0"
    }
